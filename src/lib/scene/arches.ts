@@ -17,7 +17,6 @@ export function createArchesAndLamps(scene: THREE.Scene): ArchesHandle {
   const bulbs: Array<{
     mesh: THREE.Mesh;
     halo: THREE.Sprite;
-    light?: THREE.PointLight;
     z: number;
     intensity: number;
   }> = [];
@@ -90,27 +89,18 @@ export function createArchesAndLamps(scene: THREE.Scene): ArchesHandle {
     halo.scale.set(3.2, 3.2, 1);
     halo.position.set(-side * 1.42, 5.85, 0.1);
     lamp.add(halo);
-    const light =
-      index < 7
-        ? new THREE.PointLight(0xffc857, 0, 18, 2)
-        : undefined;
-    if (light) {
-      light.position.set(-side * 1.42, 5.78, 0.08);
-      lamp.add(light);
-    }
-    bulbs.push({ mesh: bulb, halo, light, z, intensity: 0 });
+    bulbs.push({ mesh: bulb, halo, z, intensity: 0 });
   });
 
   return {
     update: (eyeZ, dt, lightMix) => {
       for (const bulb of bulbs) {
         const material = bulb.mesh.material as THREE.MeshStandardMaterial;
-        const near = eyeZ <= bulb.z + (bulb.light ? 32 : 8);
+        const near = eyeZ <= bulb.z + 32;
         const target = near ? 2.4 * lightMix : 0;
         bulb.intensity += (target - bulb.intensity) * (1 - Math.exp(-4.5 * dt));
         material.emissiveIntensity = bulb.intensity;
         bulb.halo.material.opacity = Math.min(0.8, bulb.intensity * 0.25);
-        if (bulb.light) bulb.light.intensity = bulb.intensity * 0.45;
       }
     },
   };

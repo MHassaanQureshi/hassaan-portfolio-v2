@@ -1,15 +1,15 @@
 import Image from "next/image";
 import { copy, site } from "@/config/site";
-import AboutWords from "@/components/AboutWords";
 import BackToTop from "@/components/BackToTop";
 import ContactForm from "@/components/ContactForm";
 import ContactEnding from "@/components/ContactEnding";
 import { HomeJsonLd } from "@/components/JsonLd";
+import ScrollLink from "@/components/ScrollLink";
 import ProjectRoad from "@/components/ProjectRoad";
 import SkillsPin from "@/components/SkillsPin";
 
 export default function HomePage() {
-  const hasAnyContactLink = Boolean(site.email || site.github || site.linkedin || site.cv);
+  const hasProfileLink = Boolean(site.github || site.linkedin || site.cv);
 
   return (
     <>
@@ -54,9 +54,12 @@ export default function HomePage() {
             </p>
 
             <div className="hero__actions" data-intro style={{ "--i": 4 } as React.CSSProperties}>
-              <a href="#contact" className="pill-btn pill-btn--accent">
+              <ScrollLink target="projects" className="pill-btn pill-btn--accent">
+                <span>{copy.viewProjects}</span>
+              </ScrollLink>
+              <ScrollLink target="contact" className="pill-btn">
                 <span>{copy.contactBtn}</span>
-              </a>
+              </ScrollLink>
               {site.cv && (
                 <a href={site.cv} download className="pill-btn">
                   <span>{copy.downloadCv}</span>
@@ -98,6 +101,7 @@ export default function HomePage() {
         <div data-beat="approach" />
         <div data-beat="a-hole" />
         <div data-beat="a-hole" />
+        <div data-beat="hello" />
       </div>
 
       {/* 4.2 Stop 2: About Me */}
@@ -105,16 +109,13 @@ export default function HomePage() {
         id="about"
         data-section="about"
         data-beat="about"
-        data-about-stage="character"
         className="stop"
         aria-labelledby="about-heading"
       >
         <span id="About" className="visually-hidden" aria-hidden="true" />
         <div className="stop__row stop__row--right">
           <div
-            className="glass stop__card stop__card--statement about-card card-reveal"
-            data-reveal
-            data-tilt
+            className="glass stop__card stop__card--statement board-text"
           >
             <h2 id="about-heading" className="h2">
               {copy.about.headingFirst}{" "}
@@ -133,7 +134,11 @@ export default function HomePage() {
               </div>
             )}
 
-            <AboutWords />
+            <p>
+              {copy.about.introBeforeName}
+              <strong>{copy.about.introName}</strong>
+              {copy.about.introAfterName}
+            </p>
 
             <p className="mt-4">{copy.about.goal}</p>
             <p className="mt-3 dim">{copy.about.closing}</p>
@@ -149,7 +154,7 @@ export default function HomePage() {
         aria-label="Current Role, Professional Experience and Continuous Learning"
       >
         <div className="stop__row stop__row--left" data-beat="exp-1">
-          <div className="glass stop__card card-reveal" data-reveal data-tilt>
+          <div className="glass stop__card board-text">
             <p className="mono dim mb-3">{copy.experience.currentLabel}</p>
             <h3 className="h3 mb-2">
               {copy.experience.currentTitle}{" "}
@@ -159,8 +164,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="stop__row stop__row--right mt-28" data-beat="exp-2">
-          <div className="glass stop__card card-reveal" data-reveal data-tilt>
+        <div className="stop__row stop__row--right" data-beat="exp-2">
+          <div className="glass stop__card board-text">
             <p className="mono dim mb-3">{copy.experience.expLabel}</p>
             <p>
               {copy.experience.expTextBefore}
@@ -170,8 +175,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="stop__row stop__row--left mt-28" data-beat="exp-3">
-          <div className="glass stop__card card-reveal" data-reveal data-tilt>
+        <div className="stop__row stop__row--left" data-beat="exp-3">
+          <div className="glass stop__card board-text">
             <p className="mono dim mb-3">{copy.experience.learnLabel}</p>
             <p>{copy.experience.learnText}</p>
           </div>
@@ -181,7 +186,7 @@ export default function HomePage() {
       {/* 4.4 The Banner Road */}
       <ProjectRoad />
 
-      {/* 4.5 Stop 5: Skills Hall (Pinned on Desktop) */}
+      {/* 4.5 Stop 5: Skills Hall */}
       <SkillsPin />
 
       {/* 4.6 Stop 6: Education & Credentials */}
@@ -197,7 +202,7 @@ export default function HomePage() {
         </h2>
 
         <div className="stop__row stop__row--left" data-beat="edu-1">
-          <div className="glass stop__card card-reveal" data-reveal data-tilt>
+          <div className="glass stop__card board-text">
             <p className="mono dim mb-2">{copy.educationSection.items[0].tag}</p>
             <h3 className="h3">{copy.educationSection.items[0].title}</h3>
             <p className="mono dim mb-4">{copy.educationSection.items[0].dates}</p>
@@ -205,8 +210,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="stop__row stop__row--right mt-28" data-beat="edu-2">
-          <div className="glass stop__card card-reveal" data-reveal data-tilt>
+        <div className="stop__row stop__row--right" data-beat="edu-2">
+          <div className="glass stop__card board-text">
             <p className="mono dim mb-2">{copy.educationSection.items[1].tag}</p>
             <h3 className="h3">{copy.educationSection.items[1].title}</h3>
             <p className="mono dim mb-4">{copy.educationSection.items[1].dates}</p>
@@ -227,22 +232,24 @@ export default function HomePage() {
         <span id="Contact" className="visually-hidden" aria-hidden="true" />
         <span className="contact-ending-marker" data-beat="contact" aria-hidden="true" />
         <div className="stop__row stop__row--center">
-          <div className="glass stop__card--terrace contact-card" data-tilt>
+          <div className="glass stop__card--terrace contact-card">
             <h2 id="contact-heading" className="h2">
               {copy.contactSection.headingFirst}{" "}
               <span className="dim">{copy.contactSection.headingMuted}</span>
             </h2>
-            <p className="dim">{copy.contactSection.lead}</p>
+            <p className="contact__lead">{copy.contactSection.lead}</p>
 
             {site.mailTo && <ContactForm />}
 
-            {hasAnyContactLink && (
+            {site.email && (
+              <p className="contact__direct">
+                {copy.contactSection.or}{" "}
+                <a href={`mailto:${site.email}`}>{site.email}</a>
+              </p>
+            )}
+
+            {hasProfileLink && (
               <div className="contact__links">
-                {site.email && (
-                  <a href={`mailto:${site.email}`} className="pill-btn">
-                    <span>Email</span>
-                  </a>
-                )}
                 {site.github && (
                   <a
                     href={site.github}

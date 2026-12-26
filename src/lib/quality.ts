@@ -31,7 +31,7 @@ const TIER_MAP: Record<TierName, QualityTier> = {
   },
   mobile: {
     name: "mobile",
-    dpr: 1.5,
+    dpr: 1.75,
     msaa: 2,
     shadows: 1024,
     reflections: false,
@@ -63,7 +63,7 @@ export function getTierPreset(name: TierName): QualityTier {
   if (typeof window !== "undefined") {
     const pixels = Math.max(1, window.innerWidth * window.innerHeight);
     if (name === "mobile") {
-      base.dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(3.0e6 / pixels));
+      base.dpr = Math.min(window.devicePixelRatio || 1, 1.75, Math.sqrt(3.0e6 / pixels));
     } else if (name === "lite") {
       base.dpr = Math.min(window.devicePixelRatio || 1, 1.25, Math.sqrt(1.6e6 / pixels));
     } else {

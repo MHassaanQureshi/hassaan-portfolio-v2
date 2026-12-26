@@ -8,14 +8,11 @@ import { updatePet } from "@/lib/pet/moods";
 import { getTierPreset, type QualityTier } from "@/lib/quality";
 import {
   BEATS,
-  BANNER_HEIGHT,
-  BANNER_TOP,
   BANNER_VIEW_DISTANCE,
   BANNER_WIDTH,
   locate,
   measure,
   sceneMixAt,
-  projectBannerZ,
 } from "@/lib/rail";
 import { lerp, smoothDamp, smoothstep } from "@/lib/spring";
 import { motionAllowed } from "@/lib/motion";
@@ -42,12 +39,19 @@ export async function startScene(
     powerPreference: "high-performance",
   });
   renderer.setPixelRatio(tier.dpr);
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  // The canvas is sized in CSS to the largest viewport, so a phone's collapsing
+  // address bar never forces the drawing buffer to be rebuilt mid-scroll.
+  let viewWidth = canvas.clientWidth || window.innerWidth;
+  let viewHeight = canvas.clientHeight || window.innerHeight;
+  renderer.setSize(viewWidth, viewHeight, false);
   report(0.1);
 
   const world = await buildWorld(renderer, tier, (sub) => {
     report(0.1 + sub * 0.9);
   });
+
+  world.resize(viewWidth, viewHeight);
+  const phoneQuery = matchMedia("(max-width: 760px)");
 
   const routeBeats = BEATS.map((beat) =>
     beat.beat === "a-hole"
@@ -56,18 +60,55 @@ export async function startScene(
           pos: [world.aHole.x, world.aHole.y, beat.pos[2]] as [number, number, number],
           look: [world.aHole.x, world.aHole.y, beat.look[2]] as [number, number, number],
         }
-      : beat,
+      : { ...beat },
   );
-  const eyeCurve = new THREE.CatmullRomCurve3(
-    routeBeats.map((b) => new THREE.Vector3(...b.pos)),
-    false,
-    "centripetal",
-  );
-  const aimCurve = new THREE.CatmullRomCurve3(
-    routeBeats.map((b) => new THREE.Vector3(...b.look)),
-    false,
-    "centripetal",
-  );
+  let eyeCurve: THREE.CatmullRomCurve3;
+  let aimCurve: THREE.CatmullRomCurve3;
+  let boardBeats = new Set<number>();
+  const fovFor = (aspect: number) => lerp(64, 46, smoothstep(0.6, 1.5, aspect));
+
+  // Stops the camera square to each board, close enough to fill this screen.
+  const layoutRoute = () => {
+    world.boards.setPortrait(phoneQuery.matches);
+    const aspect = viewWidth / Math.max(1, viewHeight);
+    const halfTan = Math.tan(THREE.MathUtils.degToRad(fovFor(aspect) / 2));
+    boardBeats = new Set();
+    const frames = world.boards.frames();
+    for (const frame of world.hostFrame ? [world.hostFrame, ...frames] : frames) {
+      const candidates = routeBeats
+        .map((beat, index) => ({ beat, index }))
+        .filter(({ beat }) => beat.beat === frame.beat);
+      const target = candidates.find(({ beat }) => beat.at === 0.5);
+      if (!target) continue;
+      const distance = Math.max(
+        frame.height / (2 * halfTan * 0.82),
+        frame.width / (2 * halfTan * aspect * 0.94),
+      );
+      const eye = frame.center.clone().addScaledVector(frame.normal, distance);
+      target.beat.pos = [eye.x, eye.y, eye.z];
+      // Equal look distances turn the camera evenly from one stop to the next
+      const look = eye.clone().addScaledVector(frame.normal, -18);
+      target.beat.look = [look.x, look.y, look.z];
+      boardBeats.add(target.index);
+    }
+    const curve = (points: Array<[number, number, number]>) =>
+      new THREE.CatmullRomCurve3(
+        points.map((point) => new THREE.Vector3(...point)),
+        false,
+        "centripetal",
+      );
+    eyeCurve = curve(routeBeats.map((beat) => beat.pos));
+    aimCurve = curve(routeBeats.map((beat) => beat.look));
+  };
+  layoutRoute();
+
+  // Lingers at boards so there is time to read before the camera moves on.
+  const dwellAtBoards = (value: number) => {
+    const index = Math.floor(value);
+    if (!boardBeats.has(index) && !boardBeats.has(index + 1)) return value;
+    return index + smoothstep(0.12, 0.88, value - index);
+  };
+
   const petViewOffset = new THREE.Vector3();
   const cameraForward = new THREE.Vector3();
   const scalePetToFrame = (screenFraction = 0.16) => {
@@ -94,16 +135,12 @@ export async function startScene(
   const raycaster = new THREE.Raycaster();
   raycaster.layers.enable(1);
   const pointerNdc = new THREE.Vector2();
-  const mobileBannerTop = new THREE.Vector3();
-  const mobileBannerBottom = new THREE.Vector3();
-  const aboutFocusEye = new THREE.Vector3(0, 2.1, -43);
-  const aboutFocusAim = new THREE.Vector3(0, 1.1, -52);
   const contactFocusEye = new THREE.Vector3(0, 2.5, -402);
   const contactFocusAim = new THREE.Vector3(0, 1.2, -420);
   const reducedMotion = !motionAllowed();
   let hoveredSlug: string | null = null;
   let activeProjectIndex = -1;
-
+  let endingWasActive = false;
   const sectionProgress = (id: string) => {
     const section = document.getElementById(id);
     if (!section) return { progress: 0, active: false };
@@ -149,8 +186,13 @@ export async function startScene(
   let frameCount = 0;
   let frameAccum = 0;
   let slowWindows = 0;
+  let warmupUntil = Infinity;
+  const minDpr = window.devicePixelRatio >= 2 ? 1 : 0.75;
 
   const watchFrameTime = (dt: number) => {
+    // Shader compilation and the intro always stutter; don't judge the device on them.
+    if (win.__hqRevealed && warmupUntil === Infinity) warmupUntil = performance.now() + 4000;
+    if (performance.now() < warmupUntil) return;
     frameCount += 1;
     frameAccum += dt * 1000;
     if (frameCount < 60) return;
@@ -158,7 +200,7 @@ export async function startScene(
     frameCount = 0;
     frameAccum = 0;
 
-    if (avg > 20) {
+    if (avg > 27) {
       slowWindows += 1;
       if (slowWindows >= 2) {
         slowWindows = 0;
@@ -173,8 +215,9 @@ export async function startScene(
           renderer.setPixelRatio(tier.dpr);
           world.setShadows(false);
           world.setBloom(false);
-        } else if (tier.dpr > 0.75) {
-          tier.dpr = Math.max(0.75, tier.dpr - 0.25);
+          world.setAccentLights(false);
+        } else if (tier.dpr > minDpr) {
+          tier.dpr = Math.max(minDpr, tier.dpr - 0.25);
           renderer.setPixelRatio(tier.dpr);
         }
       }
@@ -186,7 +229,7 @@ export async function startScene(
   const getProjectAt = (clientX: number, clientY: number) => {
     pointerNdc.set(
       (clientX / Math.max(1, window.innerWidth)) * 2 - 1,
-      -(clientY / Math.max(1, window.innerHeight)) * 2 + 1,
+      -(clientY / Math.max(1, viewHeight)) * 2 + 1,
     );
     raycaster.setFromCamera(pointerNdc, world.camera);
     const hit = raycaster.intersectObjects(world.raycastTargets, false)[0];
@@ -248,7 +291,7 @@ export async function startScene(
     const nowSec = performance.now() / 1000;
 
     // Responsive FOV: lerp(64, 46, smoothstep(aspect, 0.6, 1.5))
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const aspect = viewWidth / Math.max(1, viewHeight);
     if (parkedBeat === "404") {
       setActiveProject(null);
       world.eye.set(0, 1.85, -18);
@@ -301,7 +344,7 @@ export async function startScene(
         : null;
     setActiveProject(projectIndex);
 
-    const baseFov = lerp(64, 46, smoothstep(0.6, 1.5, aspect));
+    const baseFov = fovFor(aspect);
     const holeFocus =
       smoothstep(aHoleStartBeat - 0.65, aHoleStartBeat, currentTravel) *
       (1 - smoothstep(aHoleStartBeat + 1, aHoleStartBeat + 1.65, currentTravel));
@@ -311,13 +354,11 @@ export async function startScene(
       world.camera.updateProjectionMatrix();
     }
 
-    const u = Math.min(1, Math.max(0, currentTravel / Math.max(1, routeBeats.length - 1)));
+    const u = Math.min(1, Math.max(0, dwellAtBoards(currentTravel) / Math.max(1, routeBeats.length - 1)));
     eyeCurve.getPoint(u, world.eye);
     aimCurve.getPoint(u, world.aim);
 
-    const isPhone = matchMedia("(max-width: 760px)").matches;
-    const aboutState = isPhone ? sectionProgress("about") : { progress: 0, active: false };
-    let aboutCharacterFocus = 0;
+    const isPhone = phoneQuery.matches;
     const contactState = sectionProgress("contact");
     const endingProgress =
       reducedMotion && contactState.active ? 1 : contactState.progress;
@@ -329,7 +370,7 @@ export async function startScene(
 
     if (isOnProjectBanner) {
       const desiredDistance =
-        BANNER_WIDTH /
+        (BANNER_WIDTH * 1.05) /
         (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect);
       world.eye.z += Math.max(0, desiredDistance - BANNER_VIEW_DISTANCE);
     }
@@ -342,61 +383,28 @@ export async function startScene(
       world.eye.z += Math.max(0, fitDistance - currentDistance) * heroFitProgress;
     }
 
-    if (
-      isPhone &&
-      currentTravel >= 2.2 &&
-      !isOnProjectBanner &&
-      !aboutState.active
-    ) {
-      world.aim.y -= 1.65;
-    }
-
     if (!parkedBeat && currentTravel < 1.5) {
       const k = 1 - (1 - introState.intro) ** 3;
       world.eye.z += (1 - k) * 14;
       world.eye.y += (1 - k) * 1.8;
     }
 
-    if (aboutState.active) {
-      aboutCharacterFocus =
-        smoothstep(0.02, 0.18, aboutState.progress) *
-        (1 - smoothstep(0.34, 0.62, aboutState.progress));
-      world.eye.lerp(aboutFocusEye, aboutCharacterFocus);
-      world.aim.lerp(aboutFocusAim, aboutCharacterFocus);
-      const card = document.querySelector<HTMLElement>("#about .about-card");
-      if (card) {
-        const reveal = smoothstep(0.42, 0.64, aboutState.progress);
-        card.style.opacity = String(reveal);
-        card.style.transform = `translateY(${(1 - reveal) * 18}px)`;
-        card.style.visibility = reveal > 0.001 ? "visible" : "hidden";
-        card.style.pointerEvents = reveal >= 0.98 ? "auto" : "none";
-      }
-      document.getElementById("about")?.setAttribute(
-        "data-about-stage",
-        aboutState.progress >= 0.42 ? "card" : "character",
-      );
-    } else if (isPhone) {
-      const card = document.querySelector<HTMLElement>("#about .about-card");
-      if (card) {
-        card.style.opacity = "0";
-        card.style.transform = "translateY(18px)";
-        card.style.visibility = "hidden";
-        card.style.pointerEvents = "none";
-      }
-    }
-
     const contactFocus = smoothstep(0.12, 0.58, endingProgress);
     world.eye.lerp(contactFocusEye, contactFocus);
     world.aim.lerp(contactFocusAim, contactFocus);
-    window.dispatchEvent(
-      new CustomEvent("hq:ending-progress", {
-        detail: {
-          progress: endingProgress,
-          active: contactState.active,
-          reversing: endingReversing,
-        },
-      }),
-    );
+    // One extra event after leaving lets the ending reset itself.
+    if (contactState.active || endingWasActive) {
+      window.dispatchEvent(
+        new CustomEvent("hq:ending-progress", {
+          detail: {
+            progress: endingProgress,
+            active: contactState.active,
+            reversing: endingReversing,
+          },
+        }),
+      );
+    }
+    endingWasActive = contactState.active;
 
     px += (pointerTargetX - px) * (1 - Math.exp(-3 * dt));
     py += (pointerTargetY - py) * (1 - Math.exp(-3 * dt));
@@ -406,28 +414,6 @@ export async function startScene(
     world.camera.rotateY(-px * 0.06);
     world.camera.rotateX(py * 0.035);
     world.camera.updateMatrixWorld();
-
-    const mobileVisit = document.querySelector<HTMLElement>(".project-visit-mobile");
-    if (isPhone && isOnProjectBanner && activeProjectIndex >= 0 && mobileVisit) {
-      const bannerZ = projectBannerZ(activeProjectIndex);
-      mobileBannerTop.set(0, BANNER_TOP, bannerZ).project(world.camera);
-      mobileBannerBottom.set(0, BANNER_TOP - BANNER_HEIGHT, bannerZ).project(world.camera);
-      const bannerTopPx = (1 - mobileBannerTop.y) * window.innerHeight * 0.5;
-      const bannerBottomPx = (1 - mobileBannerBottom.y) * window.innerHeight * 0.5;
-      const buttonHeight = mobileVisit.offsetHeight || 44;
-      const safeTop = 68;
-      const safeBottom = 16;
-      const aboveTop = bannerTopPx - buttonHeight - 8;
-      const buttonTop = Math.min(
-        window.innerHeight - buttonHeight - safeBottom,
-        Math.max(safeTop, aboveTop >= safeTop ? aboveTop : bannerBottomPx + 8),
-      );
-      mobileVisit.style.left = `${(mobileBannerTop.x + 1) * window.innerWidth * 0.5}px`;
-      mobileVisit.style.top = `${buttonTop}px`;
-      mobileVisit.style.visibility = "visible";
-    } else if (mobileVisit) {
-      mobileVisit.style.visibility = "hidden";
-    }
 
     const { night, morning } = sceneMixAt(currentTravel);
     world.setNightMix(night, morning);
@@ -457,7 +443,7 @@ export async function startScene(
         ...petPose,
       });
     }
-    scalePetToFrame(lerp(0.16, 0.27, aboutCharacterFocus));
+    scalePetToFrame();
 
     const wf = win.__hqWayfinder as ((t: number) => void) | undefined;
     wf?.(currentTravel);
@@ -474,7 +460,13 @@ export async function startScene(
   };
   const onResize = () => {
     ys = measure(routeBeats);
-    world.resize();
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
+    if (width === viewWidth && height === viewHeight) return;
+    viewWidth = width;
+    viewHeight = height;
+    world.resize(width, height);
+    layoutRoute();
   };
   const onRefresh = () => {
     ys = measure(routeBeats);
@@ -495,6 +487,8 @@ export async function startScene(
       ys = measure(routeBeats);
     },
     jumpTo: (target: string) => {
+      // On the 404 page he would stand half hidden behind the message
+      world.setHostVisible(target !== "404");
       if (target === "home") {
         parkedBeat = null;
         canvas.classList.remove("is-dimmed");
@@ -522,13 +516,26 @@ export async function startScene(
       window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("click", onPointerClick);
+      window.removeEventListener("pagehide", onPageHide);
+      // Without the scene driving them, every card must stay readable.
+      document.documentElement.classList.remove("scene-on");
+      window.dispatchEvent(
+        new CustomEvent("hq:ending-progress", { detail: { progress: 1, active: true } }),
+      );
       world.dispose();
       renderer.dispose();
       delete win.__hqScene;
     },
   };
 
-  window.addEventListener("pagehide", api.dispose, { once: true });
+  // Keep the scene when the browser caches the page, so Back returns to a live one.
+  function onPageHide(event: PageTransitionEvent) {
+    if (!event.persisted) api.dispose();
+  }
+  window.addEventListener("pagehide", onPageHide);
+  document.documentElement.classList.add("scene-on");
+  // That class changes section heights, so the stops have moved
+  ys = measure(routeBeats);
   win.__hqScene = api;
   report(1);
 

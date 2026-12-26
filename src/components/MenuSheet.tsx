@@ -69,7 +69,8 @@ export default function MenuSheet({ open, activeId, onClose, triggerRef }: MenuS
     onClose();
     if (pathname === "/") {
       e.preventDefault();
-      scrollToTarget(`#${id}`);
+      // Closing unlocks scrolling in an effect; a scroll started before that is dropped.
+      setTimeout(() => scrollToTarget(`#${id}`), 0);
     }
   };
 

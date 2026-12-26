@@ -24,27 +24,31 @@ const plate = (k: number): Beat => {
     beat: `plate-${k + 1}`,
     at: 0.5,
     pos: [0, 2.4, z + BANNER_VIEW_DISTANCE],
-    look: [0, 4.2, z],
+    look: [0, 4.6, z],
   };
 };
 
+// Beats with a street board (scene/boards.ts) are re-aimed at it for the
+// current screen shape by the render loop; the values here are only a start.
 export const BEATS: Beat[] = [
   { beat: "home", at: 0.5, pos: [0, 2.2, 36], look: [0, 4.6, 0] },
   { beat: "approach", at: 0.18, pos: [0, 2.0, 22], look: [0, 3.6, -6] },
   { beat: "approach", at: 0.62, pos: [0, 1.8, 6], look: [0, 2.6, -20] },
   { beat: "a-hole", at: 0.5, pos: [0, 2.45, 1.3], look: [0, 2.45, -16] },
   { beat: "a-hole", at: 0.5, pos: [0, 2.45, -1.3], look: [0, 2.45, -18] },
+  { beat: "hello", at: 0.5, pos: [-0.6, 1.8, -25], look: [-1.6, 1.8, -30] },
   { beat: "about", at: 0.5, pos: [-1.4, 1.75, -46], look: [1.2, 1.7, -52] },
   { beat: "exp-1", at: 0.5, pos: [0.4, 1.7, -60], look: [-2.6, 2.0, -66] },
   { beat: "exp-2", at: 0.5, pos: [-0.4, 1.7, -70], look: [2.6, 2.0, -76] },
   { beat: "exp-3", at: 0.5, pos: [0.4, 1.7, -80], look: [-2.6, 2.0, -86] },
-  { beat: "projects", at: 0.3, pos: [0, 2.4, -78], look: [0, 4.2, -104] },
+  { beat: "projects", at: 0.3, pos: [0, 1.9, -88], look: [0, 4.4, -104] },
   ...Array.from({ length: 11 }, (_, k) => plate(k)),
-  { beat: "skills", at: 0.08, pos: [0, 1.8, -316], look: [0, 3.0, -330] },
-  { beat: "skills", at: 0.92, pos: [0, 2.6, -334], look: [0, 3.6, -350] },
+  { beat: "skills", at: 0.08, pos: [0, 1.8, -306], look: [0, 3.0, -330] },
+  { beat: "skills", at: 0.5, pos: [0, 2.2, -317], look: [0, 2.9, -330] },
+  { beat: "skills", at: 0.95, pos: [0, 2.4, -337], look: [0, 2.6, -354] },
   { beat: "edu-1", at: 0.5, pos: [0.4, 1.7, -362], look: [-2.6, 2.0, -368] },
   { beat: "edu-2", at: 0.5, pos: [-0.4, 1.7, -378], look: [2.6, 2.0, -384] },
-  { beat: "contact", at: 0.02, pos: [0, 1.9, -398], look: [0, 3.2, -412] },
+  { beat: "contact", at: 0.02, pos: [0, 2.0, -386], look: [0, 3.0, -404] },
   { beat: "contact", at: 0.55, pos: [0, 2.1, -412], look: [0, 4.4, -428] },
 ];
 
@@ -87,7 +91,6 @@ export function zoneAt(travel: number): string {
 export function measure(beats: Beat[] = BEATS): number[] {
   if (typeof window === "undefined") return beats.map((_, i) => i * 500);
   const y0 = window.scrollY;
-  const phone = matchMedia("(max-width: 760px)").matches;
   let last = -Infinity;
   const counts = new Map<string, number>();
 
@@ -103,10 +106,7 @@ export function measure(beats: Beat[] = BEATS): number[] {
     } else {
       const boxEl = el.parentElement?.classList.contains("pin-spacer") ? el.parentElement : el;
       const r = boxEl.getBoundingClientRect();
-      const card = phone && b.at === 0.5 ? el.querySelector<HTMLElement>(".glass") : null;
-      y = card
-        ? card.getBoundingClientRect().top + y0 + window.innerHeight * 0.07
-        : r.top + y0 + r.height * b.at;
+      y = r.top + y0 + r.height * b.at;
     }
     last = Math.max(last + 1, y);
     return last;

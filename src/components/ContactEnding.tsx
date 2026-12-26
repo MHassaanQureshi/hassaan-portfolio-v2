@@ -97,6 +97,7 @@ export default function ContactEnding() {
     const card = section?.querySelector<HTMLElement>(".contact-card");
     if (!section || !card) return;
     const animateRise = motionAllowed();
+    const phoneQuery = matchMedia("(max-width: 760px)");
 
     const stopAudio = () => {
       activeSourcesRef.current.forEach((source) => source.stop());
@@ -116,8 +117,10 @@ export default function ContactEnding() {
 
     const onEndingProgress = (event: Event) => {
       const { progress, active, reversing } = (event as CustomEvent<EndingProgress>).detail;
+      // Phones get the form sooner instead of an extra screen of empty night sky.
+      const [riseStart, riseLength] = phoneQuery.matches ? [0.42, 0.34] : [0.68, 0.32];
       const formProgress = animateRise
-        ? Math.max(0, Math.min(1, (progress - 0.68) / 0.32))
+        ? Math.max(0, Math.min(1, (progress - riseStart) / riseLength))
         : active
           ? 1
           : 0;

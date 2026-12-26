@@ -6,7 +6,6 @@ import {
   BANNER_HEIGHT,
   BANNER_TOP,
   BEATS,
-  nightMixAt,
   projectBannerZ,
 } from "@/lib/rail";
 import { clamp, smoothstep } from "@/lib/spring";
@@ -15,64 +14,6 @@ export interface PlatesHandle {
   raycastTargets: THREE.Mesh[];
   update: (travel: number, eyeZ: number, dt: number) => void;
   dispose: () => void;
-}
-
-function makeTextPlateTexture(
-  title: string,
-  subtitle?: string,
-  education = false,
-): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 320;
-  const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("Unable to create project banner canvas context");
-
-  ctx.fillStyle = education ? "#FFF3E8" : "#17191D";
-  ctx.fillRect(0, 0, c.width, c.height);
-
-  ctx.strokeStyle = education ? "#1F8A4C" : "rgba(234, 233, 228, 0.22)";
-  ctx.lineWidth = education ? 3 : 4;
-  ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
-  if (education) {
-    const borderColors = ["#F2B632", "#D8402F", "#1F6FB2", "#1F8A4C"];
-    const drawDiamond = (x: number, y: number, size: number, color: string) => {
-      ctx.beginPath();
-      ctx.moveTo(x, y - size);
-      ctx.lineTo(x + size, y);
-      ctx.lineTo(x, y + size);
-      ctx.lineTo(x - size, y);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-    };
-    for (let x = 25; x < c.width - 20; x += 32) {
-      const color = borderColors[Math.floor(x / 32) % borderColors.length];
-      drawDiamond(x, 16, 4, color);
-      drawDiamond(x, c.height - 16, 4, color);
-    }
-    for (let y = 40; y < c.height - 24; y += 36) {
-      const color = borderColors[Math.floor(y / 36) % borderColors.length];
-      drawDiamond(16, y, 4, color);
-      drawDiamond(c.width - 16, y, 4, color);
-    }
-  }
-
-  ctx.fillStyle = education ? "#1E2A33" : "#EAE9E4";
-  ctx.font = `${education ? "700" : "600"} 40px system-ui, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(title, c.width / 2, subtitle ? 136 : 160, c.width - 56);
-
-  if (subtitle) {
-    ctx.fillStyle = education ? "#34424A" : "#A8ADB7";
-    ctx.font = `${education ? "600" : "400"} 22px ui-monospace, monospace`;
-    ctx.fillText(subtitle, c.width / 2, 198, c.width - 56);
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function paintProjectBanner(
@@ -189,113 +130,7 @@ export function createPlates(scene: THREE.Scene): PlatesHandle {
   let bannerOpacity = 0;
   let disposed = false;
 
-  const plateGeo = new THREE.PlaneGeometry(3.2, 2.0);
-  const frameGeo = new THREE.BoxGeometry(3.32, 2.12, 0.08);
-  const edgeLineGeo = new THREE.BoxGeometry(0.05, 2.12, 0.09);
-  const standGeo = new THREE.CylinderGeometry(0.05, 0.08, 1.1, 8);
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 0.5 });
-
-  const standInst = new THREE.InstancedMesh(standGeo, standMat, 5);
   const dummy = new THREE.Object3D();
-  let standIdx = 0;
-
-  const addStand = (x: number, z: number) => {
-    dummy.position.set(x, 0.55, z);
-    dummy.updateMatrix();
-    standInst.setMatrixAt(standIdx++, dummy.matrix);
-  };
-
-  const textPlates: Array<{
-    group: THREE.Group;
-    edgeL: THREE.Mesh;
-    edgeR: THREE.Mesh;
-    z: number;
-    side: -1 | 1;
-    edgeProgress: number;
-  }> = [];
-
-  const infoDefs: Array<{
-    x: number;
-    z: number;
-    title: string;
-    sub?: string;
-    side: -1 | 1;
-    education?: boolean;
-  }> = [
-    { x: -2.6, z: -66, title: "Hudasoft Inc.", sub: "Associate QA Engineer", side: -1 },
-    { x: 2.6, z: -76, title: "Systems Limited", side: 1 },
-    { x: -2.6, z: -86, title: "GIAIC", side: -1 },
-    {
-      x: -2.6,
-      z: -368,
-      title: "BSCS",
-      sub: "Feb 2022 – Feb 2026",
-      side: -1,
-      education: true,
-    },
-    {
-      x: 2.6,
-      z: -384,
-      title: "GIAIC",
-      sub: "Dec 2023 – Aug 2025",
-      side: 1,
-      education: true,
-    },
-  ];
-  const educationLights: THREE.PointLight[] = [];
-
-  for (const def of infoDefs) {
-    const pg = new THREE.Group();
-    pg.position.set(def.x, 2.1, def.z);
-    pg.rotation.y = -def.side * 0.28;
-    group.add(pg);
-
-    const tex = makeTextPlateTexture(def.title, def.sub, def.education);
-    textures.push(tex);
-    const faceMat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: def.education ? 0.72 : 0.35,
-      metalness: def.education ? 0 : 0.1,
-    });
-    const backMat = new THREE.MeshStandardMaterial({
-      color: def.education ? 0xf3e6d0 : 0x17191d,
-      roughness: 0.72,
-    });
-    const edgeMat = new THREE.MeshStandardMaterial({
-      color: 0xffc98a,
-      emissive: new THREE.Color(0xffc98a),
-      emissiveIntensity: 0.9,
-    });
-    materials.push(faceMat, backMat, edgeMat);
-
-    const back = new THREE.Mesh(frameGeo, backMat);
-    back.position.z = -0.045;
-    pg.add(back);
-
-    const face = new THREE.Mesh(plateGeo, faceMat);
-    face.position.z = 0.005;
-    pg.add(face);
-
-    const edgeL = new THREE.Mesh(edgeLineGeo, edgeMat);
-    edgeL.position.set(-1.66, 0, 0);
-    edgeL.scale.y = 0.001;
-    pg.add(edgeL);
-
-    const edgeR = new THREE.Mesh(edgeLineGeo, edgeMat);
-    edgeR.position.set(1.66, 0, 0);
-    edgeR.scale.y = 0.001;
-    pg.add(edgeR);
-
-    if (def.education) {
-      const light = new THREE.PointLight(0xffc857, 0.35, 6, 2);
-      light.position.set(0, 0.38, 0.8);
-      pg.add(light);
-      educationLights.push(light);
-    }
-
-    addStand(def.x, def.z);
-    textPlates.push({ group: pg, edgeL, edgeR, z: def.z, side: def.side, edgeProgress: 0 });
-  }
 
   const bannerPostGeo = new THREE.CylinderGeometry(0.055, 0.085, 8.2, 8);
   const bannerPostMat = new THREE.MeshStandardMaterial({
@@ -428,10 +263,15 @@ export function createPlates(scene: THREE.Scene): PlatesHandle {
       swingStartedAt: -1,
     });
 
-    const imageSrc = project.image ?? project.plateImage;
-    if (imageSrc) {
+    // Small banner-sized image first; the full screenshot is only a fallback.
+    const sources = [project.bannerImage, project.image].filter(
+      (src): src is string => Boolean(src),
+    );
+    const loadBanner = (attempt: number) => {
+      const src = sources[attempt];
+      if (!src) return;
       imageLoader.load(
-        imageSrc,
+        src,
         (image) => {
           if (disposed) return;
           paintProjectBanner(canvas, project, image);
@@ -439,14 +279,12 @@ export function createPlates(scene: THREE.Scene): PlatesHandle {
         },
         undefined,
         (error) => {
-          console.error(`[hq] Unable to load project banner image: ${imageSrc}`, error);
-          if (!disposed) {
-            paintProjectBanner(canvas, project);
-            texture.needsUpdate = true;
-          }
+          console.error(`[hq] Unable to load project banner image: ${src}`, error);
+          if (!disposed) loadBanner(attempt + 1);
         },
       );
-    }
+    };
+    loadBanner(0);
   });
 
   const timelineGeo = new THREE.PlaneGeometry(0.08, 16);
@@ -470,15 +308,7 @@ export function createPlates(scene: THREE.Scene): PlatesHandle {
   dot2.position.set(0, 0.025, -384);
   group.add(dot1, dot2);
 
-  standInst.instanceMatrix.needsUpdate = true;
-  group.add(standInst);
-
   const update = (travel: number, eyeZ: number, dt: number) => {
-    const educationLightIntensity = 0.35 + nightMixAt(travel) * 0.75;
-    educationLights.forEach((light) => {
-      light.intensity = educationLightIntensity;
-    });
-
     const reveal = smoothstep(firstBannerBeat - 1, firstBannerBeat - 0.2, travel);
     bannerRoad.visible = reveal > 0;
     if (Math.abs(reveal - bannerOpacity) > 0.005) {
@@ -487,19 +317,6 @@ export function createPlates(scene: THREE.Scene): PlatesHandle {
         material.depthWrite = reveal >= 0.98;
       });
       bannerOpacity = reveal;
-    }
-
-    for (const tp of textPlates) {
-      const dist = Math.abs(eyeZ - tp.z);
-      const passed = eyeZ < tp.z + 10;
-      const targetEdge = passed ? 1 : 0;
-      tp.edgeProgress += (targetEdge - tp.edgeProgress) * (1 - Math.exp(-4.5 * dt));
-      const sy = Math.max(0.001, tp.edgeProgress);
-      tp.edgeL.scale.y = sy;
-      tp.edgeR.scale.y = sy;
-
-      const tilt = smoothstep(14, 4, dist) * (6 * (Math.PI / 180));
-      tp.group.rotation.y = -tp.side * (0.28 + tilt);
     }
 
     const time = performance.now() / 1000;
@@ -529,11 +346,6 @@ export function createPlates(scene: THREE.Scene): PlatesHandle {
     update,
     dispose: () => {
       disposed = true;
-      plateGeo.dispose();
-      frameGeo.dispose();
-      edgeLineGeo.dispose();
-      standGeo.dispose();
-      standMat.dispose();
       bannerFaceGeo.dispose();
       bannerPostGeo.dispose();
       bannerPostMat.dispose();

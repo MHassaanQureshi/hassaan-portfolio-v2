@@ -84,7 +84,6 @@
   --gutter: clamp(16px, 2vw, 32px);
   --pad: clamp(16px, 4vw, 64px);
   --stop-gap: clamp(110px, 16vw, 240px);
-  --progress: 0;
   --walked: 0;
 }
 
@@ -218,7 +217,8 @@ canvas.stage {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100lvh;
   z-index: 0;
   pointer-events: none;
   touch-action: none;
@@ -485,6 +485,8 @@ canvas.stage.is-dimmed {
 
 #contact.stop {
   min-height: 220svh;
+  /* The form waits below the section; without this it stretches the page */
+  overflow: clip;
   position: relative;
   display: block;
   padding: 0 clamp(18px, 2.4vw, 36px);
@@ -508,7 +510,7 @@ canvas.stage.is-dimmed {
   align-items: flex-start;
 }
 
-#contact .contact-card {
+html.scene-on #contact .contact-card {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
@@ -543,68 +545,208 @@ canvas.stage.is-dimmed {
   stroke-width: 1.7;
 }
 
-#contact .stop__card--terrace {
-  width: min(600px, 100%);
-  max-width: 600px;
-  padding: clamp(16px, 2vw, 24px);
+/* The contact card matches the street boards: black with truck-art trim */
+#contact .contact-card {
+  --fg: #fff3e8;
+  --muted: #b9c0c4;
+  --bg: #0d0f12;
+  --card: transparent;
+  --line: rgb(255 243 232 / 0.32);
+  --accent: #f2b632;
+  --accent-fg: #14110a;
+  --danger: #ff9c92;
+  width: min(480px, 46vw);
+  max-width: 480px;
+  max-height: calc(100svh - 8rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 36px 28px 26px;
+  border: 2px solid #f2b632;
+  outline: 0;
+  color: var(--fg);
+  --trim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14'%3E%3Cpath fill='%23d0202e' d='M0 0h48v14H0z'/%3E%3Cpath fill='%23fff6e6' d='m12 1 6 6-6 6-6-6z'/%3E%3Cpath fill='%231c5fb8' d='m12 3 4 4-4 4-4-4z'/%3E%3Cg fill='%23ec3e8c'%3E%3Ccircle cx='36' cy='3.6' r='2.4'/%3E%3Ccircle cx='36' cy='10.4' r='2.4'/%3E%3Ccircle cx='32.6' cy='7' r='2.4'/%3E%3Ccircle cx='39.4' cy='7' r='2.4'/%3E%3C/g%3E%3Ccircle cx='36' cy='7' r='2.2' fill='%23ffc72c'/%3E%3C/svg%3E");
+  background:
+    var(--trim) top center / 48px 14px repeat-x,
+    var(--trim) bottom center / 48px 14px repeat-x,
+    #0d0f12;
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.8);
 }
 
 #contact .h2 {
-  margin-bottom: 0.65rem;
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
 }
 
-#contact .stop__card--terrace > p:first-of-type {
-  margin: 0 0 0.65rem;
-  font-size: 0.95rem;
-  line-height: 1.4;
+#contact .h2 .dim {
+  color: inherit;
 }
 
-#contact .contact__links {
-  gap: 8px;
-  margin-top: 0.75rem;
-}
-
-#contact .terrace-footer {
-  gap: 8px;
-  margin-top: 1rem;
-  padding-top: 0.75rem;
+#contact .contact__lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.45;
 }
 
 .contact-form {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 0.75rem;
+  gap: 16px 12px;
+  margin-top: 20px;
 }
 
 .contact-form .field {
-  gap: 4px;
+  align-content: start;
   min-width: 0;
 }
 
-.contact-form .field--message,
-.contact-form .contact__error-summary,
-.contact-form .contact-form__status,
-.contact-form .contact-form__actions {
+.contact-form :is(.field--message, .contact-form__status, .contact-form__submit) {
   grid-column: 1 / -1;
 }
 
-.contact-form .contact-form__status:empty {
+.contact-form .field__label {
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+#contact .contact-form .field__input {
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid rgb(255 243 232 / 0.42);
+  border-radius: 10px;
+  background: #1b1f25;
+  font-size: 16px;
+  line-height: 1.4;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.contact-form .field__input::placeholder {
+  color: #949ca1;
+  opacity: 1;
+}
+
+#contact .contact-form .field__input:focus {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(242 182 50 / 0.3);
+}
+
+#contact .contact-form .field__input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+#contact .contact-form textarea.field__input {
+  height: 112px;
+  min-height: 80px;
+  resize: vertical;
+}
+
+.contact-form__status:empty {
   display: none;
 }
 
-.contact-form .field__input {
-  min-height: 44px;
-  padding: 8px 10px;
+.contact-form__status p {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
-.contact-form textarea.field__input {
-  height: 80px;
-  min-height: 80px;
-  line-height: 1.3;
-  resize: vertical;
+.contact-form__status a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.contact-form__submit {
+  width: 100%;
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.contact-form__submit[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.contact-success {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 40px 0 28px;
+  text-align: center;
+  outline: 0;
+}
+
+.contact-success svg {
+  width: 56px;
+  height: 56px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  fill: none;
+  stroke: var(--accent-fg);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.contact-success h3 {
+  margin: 6px 0 0;
+  font-size: 1.4rem;
+}
+
+.contact-success p {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+
+.contact__direct {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.contact__direct a {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#contact .contact__links {
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#contact .terrace-footer {
+  gap: 0 12px;
+  margin-top: 12px;
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.back-to-top {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.back-to-top:hover {
+  text-decoration: underline;
 }
 
 @media (min-width: 1024px) {
@@ -655,11 +797,14 @@ canvas.stage.is-dimmed {
   align-content: center;
   justify-items: center;
   text-align: center;
+  /* Sits straight on the dark road in every theme */
+  color: #fff3e8;
+  text-shadow: 0 2px 14px rgb(7 26 36 / 0.85);
 }
 
 .project-road__eyebrow {
   margin: 0 0 0.75rem;
-  color: var(--muted);
+  color: #ffc857;
   font-size: var(--fs-ui);
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -668,7 +813,36 @@ canvas.stage.is-dimmed {
 
 .project-road__hint {
   margin: 0.75rem 0 0;
-  color: var(--muted);
+}
+
+/* No WebGL: list the projects instead of the 3D road */
+.poster-mode .project-road__stops,
+.poster-mode .project-road__hint {
+  display: none;
+}
+
+.poster-mode .project-list {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 var(--pad) 4rem;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  display: grid;
+  gap: 10px;
+  justify-content: center;
+}
+
+.poster-mode .project-list a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--card-solid);
+  color: var(--fg);
 }
 
 .project-road__stops {
@@ -684,54 +858,19 @@ canvas.stage.is-dimmed {
   position: fixed;
   z-index: 35;
   left: 50%;
-  bottom: clamp(18px, 4vh, 36px);
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100svh - 150px);
-  overflow: auto;
-  padding: clamp(16px, 2vw, 24px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(18px, 5vh, 48px));
+  width: min(360px, calc(100vw - 32px));
   transform: translateX(-50%);
-  color: var(--fg);
-  background: var(--bg-3);
-  border: 2px solid var(--truck-yellow);
-  outline: 1px solid var(--truck-red);
-  outline-offset: -6px;
-  border-radius: 14px;
-  box-shadow: 0 18px 42px -24px rgb(22 28 31 / 0.62);
   animation: project-info-in 0.32s var(--ease) both;
-}
-
-.project-visit-mobile {
-  display: none;
-}
-
-.project-info-card__meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 0.6rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-}
-
-.project-info-card h3 {
-  margin: 0;
-  font-size: clamp(1.15rem, 1rem + 0.8vw, 1.5rem);
-  line-height: 1.2;
-}
-
-.project-info-card p {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
-  font-size: 0.92rem;
 }
 
 .project-info-card__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 0.9rem;
+  gap: 10px;
+}
+
+.project-info-card__actions .pill-btn {
+  flex: 1;
 }
 
 @keyframes project-info-in {
@@ -811,10 +950,6 @@ canvas.stage.is-dimmed {
   .approach [data-beat] {
     height: 58svh;
   }
-  .project-info-card {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-    max-height: calc(100svh - 170px);
-  }
   .skills-section {
     min-height: 96svh;
     align-items: flex-end;
@@ -849,26 +984,6 @@ canvas.stage.is-dimmed {
     color 0.25s var(--ease),
     border-color 0.25s var(--ease),
     background-color 0.25s var(--ease);
-}
-
-.skill-pill.is-lit {
-  color: var(--fg);
-  border-color: var(--accent);
-  background: rgb(37 99 235 / 0.08);
-}
-
-[data-theme="night"] .skill-pill.is-lit {
-  background: rgb(122 167 255 / 0.14);
-}
-
-.skills-mobile-tools {
-  margin-top: 1.75rem;
-}
-
-@media (min-width: 1024px) and (min-height: 600px) {
-  html.js:not(.motion-off):not(.motion-failed) .skills-mobile-tools {
-    display: none;
-  }
 }
 
 /* Buttons & Links */
@@ -1069,7 +1184,7 @@ canvas.stage.is-dimmed {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: stretch;
-  width: min(720px, calc(100vw - 270px));
+  width: min(720px, calc(100vw - 350px));
   min-height: 46px;
   padding: 4px;
   border: 1px solid rgb(255 243 232 / 0.34);
@@ -1157,25 +1272,19 @@ canvas.stage.is-dimmed {
     z-index: 61;
   }
   .nav-pills {
-    width: min(720px, calc(100vw - 220px));
+    width: min(720px, calc(100vw - 350px));
+  }
+  .nav-pill__number {
+    display: none;
   }
 }
 
 @media (max-width: 760px) {
-  .project-info-card {
-    display: none;
+  .project-stop {
+    min-height: 75svh;
   }
-
-  .project-visit-mobile {
-    position: fixed;
-    z-index: 36;
-    top: 72px;
-    left: 50%;
-    display: inline-flex;
-    min-height: 44px;
-    padding-inline: 16px;
-    transform: translateX(-50%);
-    visibility: hidden;
+  .approach [data-beat] {
+    height: 40svh;
   }
 
   .nav-desktop {
@@ -1190,7 +1299,22 @@ canvas.stage.is-dimmed {
     min-height: 44px;
   }
   .hero__grid {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 3.5rem);
+  }
+  .hero__bottom {
+    position: absolute;
+    inset: auto 0 calc(env(safe-area-inset-bottom, 0px) + 1rem);
+    display: flex;
+    justify-content: center;
+  }
+  .hero__skills {
+    display: none;
+  }
+  .hero__scroll {
+    color: #fff3e8;
+  }
+  .hero__scroll-line {
+    background: #ffc857;
   }
   .hero__intro {
     padding: 0 4px;
@@ -1203,7 +1327,11 @@ canvas.stage.is-dimmed {
     gap: 8px;
     margin-top: 0.75rem;
   }
+  .hero__actions {
+    flex-wrap: nowrap;
+  }
   .hero__actions .pill-btn {
+    flex: 0 1 160px;
     padding-inline: 14px;
   }
 }
@@ -1499,13 +1627,6 @@ canvas.stage.is-dimmed {
 }
 
 /* Contact Form & Terrace Footer */
-.contact-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 0.75rem;
-}
-
 .field {
   display: grid;
   gap: 6px;
@@ -1536,22 +1657,6 @@ canvas.stage.is-dimmed {
 .field__error {
   margin: 0;
   font-size: 13px;
-  color: var(--danger);
-}
-
-.contact__error-summary {
-  padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--danger);
-  font-size: 14px;
-}
-
-.contact__error-summary ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-
-.contact__error-summary a {
   color: var(--danger);
 }
 
@@ -1590,14 +1695,11 @@ canvas.stage.is-dimmed {
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--line);
-  aspect-ratio: 16 / 10;
 }
 
 .work-shot img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
+  height: auto;
   display: block;
 }
 
@@ -1797,7 +1899,7 @@ html.js:not(.motion-off):not(.motion-failed) .rise > span {
 }
 
 .hero .rise > span {
-  transition-delay: calc(var(--i, 0) * 90ms + 1.15s);
+  transition-delay: calc(var(--i, 0) * 90ms + 0.3s);
 }
 
 html.js:not(.motion-off):not(.motion-failed) .fade,
@@ -1823,7 +1925,7 @@ html.js:not(.motion-off):not(.motion-failed) .hero [data-intro] {
 
 .hero .fade,
 .hero [data-intro] {
-  transition-delay: calc(var(--i, 0) * 90ms + 1.8s);
+  transition-delay: calc(var(--i, 0) * 90ms + 0.6s);
 }
 
 html.js:not(.motion-off):not(.motion-failed) .card-reveal {
@@ -1923,52 +2025,24 @@ html.motion-failed .hero * {
     padding: 48svh var(--pad) 6svh;
   }
 
-  .skills-section > .stop__row {
-    display: none;
+  .skills-pills {
+    margin-top: 0.75rem;
+  }
+
+  .skill-pill {
+    padding: 7px 12px;
+    font-size: 13px;
+    color: var(--fg);
   }
 
   .stop__card,
   .stop__card--statement {
-    max-height: 48svh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 14px;
-  }
-
-  #about.stop {
-    min-height: 200svh;
-    display: block;
-    padding: 0 var(--pad);
-  }
-
-  #about .stop__row {
-    position: sticky;
-    top: 0;
-    min-height: 100svh;
-    display: flex;
-    align-items: flex-end;
-    padding-bottom: 4svh;
-  }
-
-  #about .stop__card--statement {
-    max-height: 48svh;
-  }
-
-  #about .about-card {
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(18px);
-    will-change: transform, opacity;
-  }
-
-  #about .h2 {
-    margin-bottom: 0.75rem;
+    padding: 18px;
   }
 
   #contact.stop {
-    min-height: 220svh;
-    padding: 0 var(--pad);
+    min-height: 185svh;
+    padding: 0 12px;
   }
 
   #contact .stop__row {
@@ -1980,60 +2054,110 @@ html.motion-failed .hero * {
     align-items: flex-end;
   }
 
-  #contact .stop__card--terrace {
-    width: min(380px, 100%);
-    max-height: calc(100svh - env(safe-area-inset-top, 0px) - 6.5rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 12px;
-    margin-left: auto;
+  #contact .contact-card {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100svh - env(safe-area-inset-top, 0px) - 6.25rem);
+    padding: 28px 18px 18px;
   }
 
-  #contact .h2 {
-    margin-bottom: 0.5rem;
-    font-size: clamp(1.75rem, 7vw, 2rem);
+  #contact .contact__lead {
+    margin-top: 6px;
+    font-size: 0.95rem;
   }
 
-  #contact .stop__card--terrace > p:first-of-type {
-    margin: 0 0 0.65rem;
-    font-size: 0.9rem;
-    line-height: 1.35;
+  .contact-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 14px;
   }
 
-  #contact textarea.field__input {
-    min-height: 80px;
+  #contact .contact-form textarea.field__input {
+    height: 92px;
   }
 
-  #contact .contact__error-summary {
-    padding: 8px 10px;
-    font-size: 12px;
+  .contact__direct {
+    margin-top: 8px;
   }
 
   #contact .terrace-footer {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
+    margin-top: 4px;
+    padding-top: 2px;
   }
 
   #contact .ending-sound-toggle {
-    right: max(14px, env(safe-area-inset-right, 0px));
-    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    /* Beside the Menu button, clear of the form */
+    top: 0.85rem;
+    right: calc(var(--gutter) + 5.6rem);
+    bottom: auto;
   }
 }
 
 @media (min-width: 761px) {
   #contact.stop {
-    padding-right: clamp(18px, 2.4vw, 36px);
+    padding-right: 72px;
   }
 
   #contact .stop__row {
-    padding-top: clamp(6.5rem, 12vh, 8rem);
+    padding-top: clamp(5.25rem, 11vh, 8rem);
+  }
+}
+
+@media (max-width: 760px) and (max-height: 640px) {
+  /* Keep the text below the 3D name */
+  .hero__eyebrow {
+    display: none;
   }
 
-  #contact .contact-card {
-    width: min(460px, 46vw);
-    max-width: 460px;
-    max-height: calc(100svh - 10rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+  .hero__h1 {
+    font-size: 1.6rem;
   }
+
+  .hero__role {
+    font-size: 0.8rem;
+  }
+
+  #contact .contact__lead {
+    display: none;
+  }
+}
+
+/* Street boards: while the 3D scene runs, this text is painted on the boards
+   and stays here only for screen readers and search engines. Each beat still
+   needs its scroll length. Without the scene the cards show as normal. */
+html.scene-on .board-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+html.scene-on .approach [data-beat] {
+  height: 22svh;
+}
+
+html.scene-on .approach [data-beat="hello"] {
+  height: 90svh;
+}
+
+html.scene-on #about.stop {
+  min-height: 130svh;
+}
+
+html.scene-on .skills-section {
+  min-height: 170svh;
+}
+
+html.scene-on #experience,
+html.scene-on #education {
+  padding-block: 0;
+}
+
+html.scene-on :is(#experience, #education) .stop__row {
+  position: relative;
+  min-height: 105svh;
+  padding: 0;
 }

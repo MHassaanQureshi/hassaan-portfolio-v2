@@ -708,6 +708,7 @@ export function createCity(scene: THREE.Scene, tier: QualityTier): CityHandle {
           new THREE.Vector3(x + side * 0.18, midY - 0.18, (z1 + z2) / 2),
           new THREE.Vector3(x, midY + 0.2, z2),
         ]);
+        geometry.computeBoundingSphere();
         group.add(new THREE.Line(geometry, wireMaterial));
         wirePoints.push({ geometry, y: midY - 0.18, phase: segment + side + line });
       }
@@ -745,7 +746,6 @@ export function createCity(scene: THREE.Scene, tier: QualityTier): CityHandle {
         const positions = wire.geometry.getAttribute("position") as THREE.BufferAttribute;
         positions.setY(1, wire.y + Math.sin(time * 0.85 + wire.phase) * 0.08);
         positions.needsUpdate = true;
-        wire.geometry.computeBoundingSphere();
       }
     },
   };

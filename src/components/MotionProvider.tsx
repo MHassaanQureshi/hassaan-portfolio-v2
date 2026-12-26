@@ -25,18 +25,10 @@ export default function MotionProvider({ children }: { children: React.ReactNode
     const win = window as unknown as Record<string, unknown>;
     const isDebug = Boolean(win.__rrDebug);
 
-    const updateProgress = () => {
-      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const p = Math.min(1, Math.max(0, window.scrollY / max));
-      html.style.setProperty("--progress", p.toFixed(3));
-    };
-
     const allowed = motionAllowed();
     if (!allowed) {
       html.classList.add("motion-off");
       win.__hqReady = true;
-      window.addEventListener("scroll", updateProgress, { passive: true });
-      updateProgress();
 
       if (isDebug) {
         console.warn("[hq] Motion is OFF (reduced motion, save-data or slow network)");
@@ -51,9 +43,7 @@ export default function MotionProvider({ children }: { children: React.ReactNode
         });
       }
 
-      return () => {
-        window.removeEventListener("scroll", updateProgress);
-      };
+      return;
     }
 
     const lenis = new Lenis({
@@ -64,10 +54,7 @@ export default function MotionProvider({ children }: { children: React.ReactNode
     });
 
     win.__lenis = lenis;
-    lenis.on("scroll", () => {
-      ScrollTrigger.update();
-      updateProgress();
-    });
+    lenis.on("scroll", ScrollTrigger.update);
 
     const tick = (time: number) => {
       lenis.raf(time * 1000);
@@ -102,15 +89,11 @@ export default function MotionProvider({ children }: { children: React.ReactNode
     const mainEl = document.querySelector("main");
     if (mainEl) ro.observe(mainEl);
 
-    const onPageShow = () => {
-      updateProgress();
-      refresh();
-    };
+    const onPageShow = () => refresh();
     window.addEventListener("pageshow", onPageShow);
 
     win.__hqReady = true;
     html.classList.add("is-ready");
-    updateProgress();
 
     let debugTimer: ReturnType<typeof setInterval> | null = null;
     if (isDebug) {

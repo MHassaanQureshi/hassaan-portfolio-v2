@@ -61,10 +61,30 @@ export function unlockScroll() {
   }
 }
 
-export function scrollToTarget(target: string | number, immediate = false) {
+/** Where the scene shows a section's content, which is rarely its top edge. */
+export function sectionScrollY(hash: string): number | null {
+  const el = document.querySelector<HTMLElement>(hash);
+  if (!el) return null;
+  if (hash === "#contact") {
+    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+  // The camera reaches these sections' content at the middle of the beat.
+  const midBeat = ["#about", "#skills", "#education"].includes(hash);
+  const box = (hash === "#education" ? el.querySelector<HTMLElement>("[data-beat]") : el) ?? el;
+  const rect = box.getBoundingClientRect();
+  const top = rect.top + window.scrollY;
+  return midBeat && document.documentElement.classList.contains("scene-on")
+    ? top + (rect.height - window.innerHeight) / 2
+    : top;
+}
+
+export function scrollToTarget(destination: string | number, immediate = false) {
   if (typeof window === "undefined") return;
+  const target =
+    typeof destination === "string" ? (sectionScrollY(destination) ?? destination) : destination;
   const lenis = (window as unknown as {
     __lenis?: {
+      resize: () => void;
       scrollTo: (
         t: string | number | HTMLElement,
         opts?: { duration?: number; easing?: (x: number) => number; immediate?: boolean },
@@ -73,6 +93,7 @@ export function scrollToTarget(target: string | number, immediate = false) {
   }).__lenis;
 
   if (lenis && motionAllowed()) {
+    lenis.resize();
     lenis.scrollTo(target, {
       immediate,
       duration: immediate ? 0 : 1.4,

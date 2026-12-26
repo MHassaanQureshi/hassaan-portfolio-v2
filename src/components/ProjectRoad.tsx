@@ -50,14 +50,17 @@ export default function ProjectRoad() {
           aria-live="polite"
           aria-labelledby="active-project-title"
         >
-          <div className="project-info-card__meta">
-            <span>PROJECT {activeProject.number} / {site.projects.length}</span>
-            {activeProject.experiment && <span className="experiment-badge">Experiment</span>}
+          {/* For screen readers: the banner itself is only a picture to them */}
+          <div className="visually-hidden">
+            <h3 id="active-project-title">{activeProject.title}</h3>
+            {activeProject.description && <p>{activeProject.description}</p>}
           </div>
-          <h3 id="active-project-title">{activeProject.title}</h3>
-          {activeProject.description && <p>{activeProject.description}</p>}
           <div className="project-info-card__actions">
-            <TransitionLink href={`/work/${activeProject.slug}`} className="pill-btn pill-btn--accent">
+            <TransitionLink
+              href={`/work/${activeProject.slug}`}
+              className="pill-btn pill-btn--accent"
+              onClick={() => sessionStorage.setItem("hqReturnY", String(window.scrollY))}
+            >
               <span>{copy.viewProject}</span>
             </TransitionLink>
             <a
@@ -72,19 +75,7 @@ export default function ProjectRoad() {
         </aside>
       )}
 
-      {activeProject?.url && (
-        <a
-          className="project-visit-mobile pill-btn pill-btn--accent"
-          href={activeProject.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${copy.visit} ${activeProject.title}`}
-        >
-          <span>{copy.visit} ↗</span>
-        </a>
-      )}
-
-      <nav className="visually-hidden" aria-label="Project pages">
+      <nav className="project-list visually-hidden" aria-label="Project pages">
         {site.projects.map((project) => (
           <a key={project.slug} href={`/work/${project.slug}`}>
             {project.title}

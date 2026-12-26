@@ -32,7 +32,8 @@ export interface PetState {
 
 const STOPS: ReadonlyArray<{ id: string; z: number; anchorX: number; lookX: number; lookZ: number }> = [
   { id: "a-hole", z: 2.8, anchorX: 0, lookX: 0, lookZ: 0 },
-  { id: "about", z: -52, anchorX: -0.4, lookX: -1.2, lookZ: -52 },
+  { id: "hello", z: -33, anchorX: 0.3, lookX: -1.6, lookZ: -30 },
+  { id: "about", z: -58, anchorX: -0.4, lookX: 3.4, lookZ: -57 },
   { id: "exp-1", z: -65, anchorX: -1.1, lookX: -2.6, lookZ: -66 },
   { id: "exp-2", z: -75, anchorX: 1.1, lookX: 2.6, lookZ: -76 },
   { id: "exp-3", z: -85, anchorX: -1.1, lookX: -2.6, lookZ: -86 },
@@ -250,7 +251,7 @@ export function updatePet(
       let rel = ((worldAngle - pet.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (rel < -Math.PI) rel += Math.PI * 2;
       lookYaw = clamp(rel, -0.9, 0.9);
-      lookPitch = stop.id === "about" ? 0.25 : 0.12;
+      lookPitch = stop.id === "hello" ? 0.25 : 0.12;
     }
   } else {
     pet.lastStopId = "";

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { Resend } from "resend";
 
 /**
- * Contact form endpoint. Delivery uses the server-side Resend API key.
+ * Contact form endpoint. Delivery uses the Resend SDK with a server-side API key.
  */
 export async function POST(req: Request) {
   let body: Record<string, unknown>;
@@ -38,26 +39,20 @@ export async function POST(req: Request) {
   }
 
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [mailTo],
-        reply_to: email,
-        subject: `Portfolio contact from ${name}`,
-        text: `Name: ${name}\nEmail: ${email}\n\n${message}`,
-        html: `<p><strong>Name:</strong> ${escapeHtml(name)}</p>
+    const { error } = await new Resend(apiKey).emails.send({
+      from,
+      to: [mailTo],
+      replyTo: email,
+      subject: `Portfolio contact from ${name}`,
+      text: `Name: ${name}\nEmail: ${email}\n\n${message}`,
+      html: `<p><strong>Name:</strong> ${escapeHtml(name)}</p>
 <p><strong>Email:</strong> ${escapeHtml(email)}</p>
 <p>${escapeHtml(message).replace(/\n/g, "<br />")}</p>`,
-      }),
     });
 
-    if (!response.ok) {
-      console.error("contact send failed", { status: response.status });
+    // The SDK reports API failures in `error` instead of throwing.
+    if (error) {
+      console.error("contact send failed", { name: error.name, message: error.message });
       return NextResponse.json({ code: "send-failed" }, { status: 502 });
     }
 

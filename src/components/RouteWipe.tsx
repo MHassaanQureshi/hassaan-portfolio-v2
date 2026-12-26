@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { motionAllowed } from "@/lib/motion";
+import { motionAllowed, sectionScrollY } from "@/lib/motion";
 
 let wipeGo: ((href: string) => void) | null = null;
 
@@ -139,14 +139,11 @@ export default function RouteWipe() {
     let targetScrollY = 0;
     if (pathname === "/") {
       const saved = sessionStorage.getItem("hqReturnY");
-      if (saved) {
+      sessionStorage.removeItem("hqReturnY");
+      if (saved && (!location.hash || location.hash === "#projects")) {
         targetScrollY = Number(saved) || 0;
-        sessionStorage.removeItem("hqReturnY");
       } else if (location.hash) {
-        const hashEl = document.querySelector<HTMLElement>(location.hash);
-        if (hashEl) {
-          targetScrollY = hashEl.getBoundingClientRect().top + window.scrollY;
-        }
+        targetScrollY = sectionScrollY(location.hash) ?? 0;
       }
     }
 

@@ -16,7 +16,7 @@ export default function BackToTop() {
   };
 
   return (
-    <button type="button" className="pill-btn" onClick={onClick}>
+    <button type="button" className="back-to-top" onClick={onClick}>
       <span>{copy.footer.backToTop}</span>
     </button>
   );

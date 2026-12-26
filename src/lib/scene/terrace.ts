@@ -1,11 +1,20 @@
 import gsap from "gsap";
 import * as THREE from "three";
 import { site } from "@/config/site";
+import type { BoardFrame } from "./boards";
 import { createHassaanCharacter } from "./hassaan";
+import { createHelloCloud, type HelloCloudHandle } from "./helloCloud";
+
+const HOST_SCALE = 1.25;
+/** Turned a little, so the camera can walk past him afterwards. */
+const HOST_YAW = 0.22;
 
 export interface TerraceHandle {
   pulseLamps: () => void;
-  updateHost: (eyeZ: number, time: number, dt: number) => void;
+  /** Where the camera stops to meet the Hassaan figure; null without him. */
+  hostFrame: BoardFrame | null;
+  setHostVisible: (visible: boolean) => void;
+  updateHost: (greeting: boolean, time: number, dt: number) => void;
   dispose: () => void;
 }
 
@@ -16,16 +25,31 @@ export function createHostAndTerrace(scene: THREE.Scene, castShadow: boolean): T
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
 
+  let hostFrame: BoardFrame | null = null;
+  const hostGroup = new THREE.Group();
+  let cloud: HelloCloudHandle | null = null;
   let hostCharacter: ReturnType<typeof createHassaanCharacter> | null = null;
   if (site.showHost) {
-    const hostGroup = new THREE.Group();
     hostGroup.name = "hassaan3d";
-    hostGroup.position.set(-1.2, 0, -52);
+    hostGroup.position.set(-1.6, 0, -30);
+    hostGroup.rotation.y = HOST_YAW;
+    hostGroup.scale.setScalar(HOST_SCALE);
 
     hostCharacter = createHassaanCharacter(castShadow);
     hostGroup.add(hostCharacter.group);
 
+    cloud = createHelloCloud();
+    hostGroup.add(cloud.mesh);
     group.add(hostGroup);
+
+    const height = (cloud.top + 0.05) * HOST_SCALE;
+    hostFrame = {
+      beat: "hello",
+      center: new THREE.Vector3(-1.6, height / 2, -30),
+      normal: new THREE.Vector3(Math.sin(HOST_YAW), 0, Math.cos(HOST_YAW)),
+      width: cloud.width * HOST_SCALE,
+      height,
+    };
   }
 
   // 2. Chai stall terrace at the end of the road.
@@ -34,7 +58,7 @@ export function createHostAndTerrace(scene: THREE.Scene, castShadow: boolean): T
   group.add(terraceGroup);
 
   const deckGeo = new THREE.CylinderGeometry(14, 14.4, 0.25, 36);
-  const deckMat = new THREE.MeshStandardMaterial({ color: 0x1c2028, roughness: 0.65 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x46525e, roughness: 0.75 });
   const wallGeo = new THREE.TorusGeometry(13.8, 0.22, 10, 48, Math.PI * 1.35);
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x2b303c, roughness: 0.55 });
   geometries.push(deckGeo, wallGeo);
@@ -85,9 +109,17 @@ export function createHostAndTerrace(scene: THREE.Scene, castShadow: boolean): T
   };
 
   return {
+    hostFrame,
+    setHostVisible: (visible) => {
+      hostGroup.visible = visible;
+    },
     pulseLamps,
-    updateHost: (eyeZ, time, dt) => hostCharacter?.update(eyeZ, time, dt),
+    updateHost: (greeting, time, dt) => {
+      hostCharacter?.update(greeting, time, dt);
+      cloud?.update(greeting, dt);
+    },
     dispose: () => {
+      cloud?.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

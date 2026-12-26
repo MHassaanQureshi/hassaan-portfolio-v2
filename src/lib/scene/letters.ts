@@ -123,7 +123,7 @@ export async function createLetters(scene: THREE.Scene, castShadow: boolean): Pr
     if (index === 4) {
       const hasCounter = firstAHolePoints.length > 0;
       const holeX = hasCounter ? (holeBounds.minX + holeBounds.maxX) / 2 - bounds.min.x : width / 2;
-      const holeY = hasCounter ? (holeBounds.minY + holeBounds.maxY) / 2 - bounds.min.y : height * 0.32;
+      const holeY = hasCounter ? (holeBounds.minY + holeBounds.maxY) / 2 - bounds.min.y : height * 0.54;
       aHole = new THREE.Vector3(cursorX + holeX, holeY, 0);
     }
     cursorX += width + wordSpacing;

@@ -7,6 +7,8 @@ import { createPetState, type PetState } from "@/lib/pet/moods";
 import { createPetRig } from "@/lib/pet/pet";
 import type { QualityTier } from "@/lib/quality";
 import { createArchesAndLamps } from "./arches";
+import { createBoards, type BoardFrame, type BoardsHandle } from "./boards";
+import { createPetLamp } from "./petLamp";
 import { createSkillChips } from "./chips";
 import { createCity } from "./city";
 import { disposeObjectTree } from "./dispose";
@@ -15,7 +17,7 @@ import { createPlates } from "./plates";
 import { createStreetLife } from "./streetLife";
 import { createHostAndTerrace } from "./terrace";
 import { createThemeController } from "./theme";
-import { sceneMixAt } from "@/lib/rail";
+import { BEATS, sceneMixAt } from "@/lib/rail";
 import { motionAllowed } from "@/lib/motion";
 
 function makeBlockCloud(color: number, opacity: number): THREE.Mesh {
@@ -115,6 +117,9 @@ export interface WorldHandle {
   heroWordWidth: number;
   pet: PetState;
   petModelHeight: number;
+  boards: BoardsHandle;
+  hostFrame: BoardFrame | null;
+  setHostVisible: (visible: boolean) => void;
   raycastTargets: THREE.Mesh[];
   setTheme: (next: "day" | "night", immediate?: boolean) => void;
   setNightMix: (nightMix: number, morningMix?: number) => void;
@@ -122,6 +127,7 @@ export interface WorldHandle {
   pulseTerraceLamps: () => void;
   setBloom: (on: boolean) => void;
   setShadows: (on: boolean) => void;
+  setAccentLights: (on: boolean) => void;
   update: (
     travel: number,
     eyeZ: number,
@@ -130,7 +136,7 @@ export interface WorldHandle {
     endingReversing?: boolean,
   ) => boolean;
   render: () => void;
-  resize: () => void;
+  resize: (width: number, height: number) => void;
   dispose: () => void;
 }
 
@@ -244,20 +250,22 @@ export async function buildWorld(
   const curbColors = [0x1f8a4c, 0xf7f5ef, 0xd8402f];
   const curbGeo = new THREE.BoxGeometry(1.4, 0.18, 3.2);
   const curbCount = 72;
-  const curbGroup = new THREE.Group();
+  const curbs = new THREE.InstancedMesh(
+    curbGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 }),
+    curbCount * 2,
+  );
+  const curbMatrix = new THREE.Matrix4();
+  const curbColor = new THREE.Color();
   for (let i = 0; i < curbCount; i++) {
-    for (const side of [-1, 1]) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: curbColors[i % curbColors.length],
-        roughness: 0.72,
-      });
-      const block = new THREE.Mesh(curbGeo, mat);
-      block.position.set(side * 11.5, 0.09, 48 - i * 7.2);
-      block.receiveShadow = true;
-      curbGroup.add(block);
-    }
+    [-1, 1].forEach((side, sideIndex) => {
+      const index = i * 2 + sideIndex;
+      curbs.setMatrixAt(index, curbMatrix.makeTranslation(side * 11.5, 0.09, 48 - i * 7.2));
+      curbs.setColorAt(index, curbColor.setHex(curbColors[i % curbColors.length]));
+    });
   }
-  scene.add(curbGroup);
+  curbs.receiveShadow = true;
+  scene.add(curbs);
 
   // A dashed warm road centre line.
   const roadLineGeo = new THREE.BufferGeometry();
@@ -373,7 +381,7 @@ export async function buildWorld(
     depthWrite: false,
   });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.8, 24, 16), moonMaterial);
-  moon.position.set(-3.2, 8.5, -438);
+  moon.position.set(-7.6, 10, -438);
   scene.add(moon);
   const moonHaloMaterial = new THREE.SpriteMaterial({
     map: makeMoonHaloTexture(),
@@ -399,6 +407,8 @@ export async function buildWorld(
   // 3. Arches, Plates, Chips, Host & Terrace (0.20 -> total 0.60)
   const arches = createArchesAndLamps(scene);
   const plates = createPlates(scene);
+  const boards = createBoards(scene, tier.shadows > 0);
+  const petLamp = createPetLamp(scene, 0, -420);
   const chips = createSkillChips(scene);
   const terrace = createHostAndTerrace(scene, tier.shadows > 0);
   report(0.6);
@@ -495,6 +505,31 @@ export async function buildWorld(
   const fireworkRepeat = 4.4;
   const fireworkLife = 1.35;
 
+  // Point and spot lights are paid for on every lit pixel, so weaker devices go without
+  // them; the emissive lamps, signs and halos still read as lit.
+  const accentLights: THREE.Light[] = [];
+  scene.traverse((object) => {
+    if (object instanceof THREE.PointLight || object instanceof THREE.SpotLight) {
+      accentLights.push(object);
+    }
+  });
+  const setAccentLights = (on: boolean) => {
+    accentLights.forEach((light) => {
+      light.visible = on;
+    });
+  };
+  setAccentLights(tier.name === "high" || tier.name === "balanced");
+
+  const helloBeat = BEATS.findIndex((beat) => beat.beat === "hello");
+  const moonlight = {
+    ambient: new THREE.Color(0x9cc3e6),
+    ground: new THREE.Color(0x4f6678),
+    key: new THREE.Color(0xffe3c2),
+    road: new THREE.Color(0x46525e),
+    skyTop: new THREE.Color(0x12405c),
+    skyHorizon: new THREE.Color(0x3a7391),
+  };
+
   // Theme controller
   const themeCtrl = createThemeController({
     skyUniforms,
@@ -537,6 +572,9 @@ export async function buildWorld(
     heroWordWidth: letters.wordWidth,
     pet,
     petModelHeight,
+    boards,
+    hostFrame: terrace.hostFrame,
+    setHostVisible: terrace.setHostVisible,
     raycastTargets: plates.raycastTargets,
     setTheme: themeCtrl.apply,
     setNightMix: themeCtrl.setNightMix,
@@ -552,6 +590,7 @@ export async function buildWorld(
       renderer.shadowMap.enabled = on;
       sun.castShadow = on;
     },
+    setAccentLights,
     update: (
       travel: number,
       eyeZ: number,
@@ -570,7 +609,9 @@ export async function buildWorld(
       specks.position.y = Math.sin(performance.now() * 0.0004) * 0.25;
       city.update(time, night);
       streetLife.update(travel, eyeZ, time, dt, night);
-      terrace.updateHost(eyeZ, time, dt);
+      // The cloud closes before the camera walks past
+      const greeting = travel > helloBeat - 0.4 && travel < helloBeat + 0.2;
+      terrace.updateHost(greeting, time, dt);
       arches.update(eyeZ, dt, night);
       plates.update(travel, eyeZ, dt);
       sunDiscMat.opacity = 1 - night;
@@ -582,10 +623,25 @@ export async function buildWorld(
       });
 
       const progress = THREE.MathUtils.clamp(endingProgress, 0, 1);
+      // Moonlight lifts the last stop; setNightMix resets these every frame.
+      const endingGlow = THREE.MathUtils.smoothstep(progress, 0.02, 0.4);
+      if (endingGlow > 0) {
+        ambient.color.lerp(moonlight.ambient, endingGlow);
+        ambient.groundColor.lerp(moonlight.ground, endingGlow);
+        ambient.intensity += 1.5 * endingGlow;
+        sun.color.lerp(moonlight.key, endingGlow);
+        sun.intensity += 1.1 * endingGlow;
+        // From higher up, so buildings cast no shadow across the stage
+        sun.position.set(-20 + 15 * endingGlow, 18 + 10 * endingGlow, eyeZ + 8);
+        roadMat.color.lerp(moonlight.road, endingGlow);
+        skyUniforms.uTop.value.lerp(moonlight.skyTop, endingGlow);
+        skyUniforms.uHorizon.value.lerp(moonlight.skyHorizon, endingGlow);
+      }
+      petLamp.setGlow(endingGlow);
       const moonProgress = THREE.MathUtils.smoothstep(progress, 0.04, 0.24);
       const portalProgress = THREE.MathUtils.smoothstep(progress, 0.36, 0.68);
       moonMaterial.opacity = moonProgress;
-      moonHaloMaterial.opacity = moonProgress * 0.8;
+      moonHaloMaterial.opacity = moonProgress * 0.55;
       portalMaterial.opacity = portalProgress * 0.9;
       outerPortalMaterial.opacity = portalProgress * 0.48;
       portal.scale.setScalar(0.28 + portalProgress * 0.72);
@@ -686,15 +742,24 @@ export async function buildWorld(
         fireworkGeometry.computeBoundingSphere();
       }
 
-      return chips.update(travel, pet.rig.body.position.y, dt);
+      return chips.update(travel, eyeZ, dt);
     },
     render: () => {
       camera.layers.set(0);
-      if (bloomOn && composer) {
-        composer.render();
-      } else {
+      if (!bloomOn || !composer) {
+        // Without bloom the banners can share the main pass.
+        camera.layers.enable(1);
         renderer.render(scene, camera);
+        camera.layers.set(0);
+        return;
       }
+
+      composer.render();
+      if (!plates.raycastTargets.some((face) => face.visible)) return;
+
+      // Second pass keeps screenshots out of the bloom; shadows are already current.
+      const shadowAutoUpdate = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
       const autoClear = renderer.autoClear;
       renderer.autoClear = false;
       renderer.clearDepth();
@@ -702,10 +767,9 @@ export async function buildWorld(
       renderer.render(scene, camera);
       camera.layers.set(0);
       renderer.autoClear = autoClear;
+      renderer.shadowMap.autoUpdate = shadowAutoUpdate;
     },
-    resize: () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+    resize: (w, h) => {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
@@ -715,6 +779,8 @@ export async function buildWorld(
     dispose: () => {
       letters.dispose();
       plates.dispose();
+      boards.dispose();
+      petLamp.dispose();
       chips.dispose();
       terrace.dispose();
       petRig.dispose();

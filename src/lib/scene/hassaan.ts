@@ -4,7 +4,7 @@ import { motionAllowed } from "@/lib/motion";
 
 export interface HassaanCharacterHandle {
   group: THREE.Group;
-  update: (eyeZ: number, time: number, dt: number) => void;
+  update: (greeting: boolean, time: number, dt: number) => void;
 }
 
 type Transform = {
@@ -247,36 +247,27 @@ export function createHassaanCharacter(castShadow: boolean): HassaanCharacterHan
   let blinkTimer = 2.8;
   let blinkElapsed = -1;
   let waveElapsed = -1;
-  let wasInAboutChapter = false;
+  let armAngle = 0.08;
   const allowMotion = motionAllowed();
 
   return {
     group,
-    update: (eyeZ, time, dt) => {
-      const inAboutChapter = eyeZ < -40 && eyeZ > -58;
+    update: (greeting, time, dt) => {
       if (!allowMotion) {
         animatedBody.scale.y = 1;
         eyes.forEach((eye) => eye.scale.set(1, 1, 1));
-        wavingArm.rotation.z = 0.08;
-        wasInAboutChapter = inAboutChapter;
+        wavingArm.rotation.z = greeting ? 2.5 : 0.08;
         return;
       }
 
       animatedBody.scale.y = 1 + Math.sin(time * 1.5) * 0.01;
-      if (inAboutChapter && !wasInAboutChapter) waveElapsed = 0;
-      wasInAboutChapter = inAboutChapter;
-
-      if (waveElapsed >= 0) {
-        waveElapsed += dt;
-        if (waveElapsed < 1.6) {
-          wavingArm.rotation.z = 1.2 + Math.sin((waveElapsed / 1.6) * Math.PI * 4) * 0.24;
-        } else {
-          wavingArm.rotation.z = 0.08;
-          waveElapsed = -1;
-        }
-      } else {
-        wavingArm.rotation.z = 0.08;
-      }
+      // Waves for a moment, rests, and waves again while a visitor is here
+      if (greeting) waveElapsed = waveElapsed < 0 || waveElapsed > 4.6 ? 0 : waveElapsed + dt;
+      else waveElapsed = -1;
+      const waving = waveElapsed >= 0 && waveElapsed < 2.4;
+      const target = waving ? 2.45 + Math.sin(waveElapsed * 9) * 0.28 : 0.08;
+      armAngle += (target - armAngle) * (1 - Math.exp(-12 * dt));
+      wavingArm.rotation.z = armAngle;
 
       blinkTimer -= dt;
       if (blinkTimer <= 0 && blinkElapsed < 0) {

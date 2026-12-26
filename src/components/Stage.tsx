@@ -55,7 +55,7 @@ export default function Stage() {
         document.getElementById("hq-poster")?.classList.add("is-hidden");
       } catch (err) {
         console.error("[hq] 3D scene failed to start", err);
-        win.__hqSceneFailed = true;
+        showPoster();
       }
     };
 

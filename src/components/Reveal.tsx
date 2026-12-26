@@ -9,6 +9,11 @@ export default function Reveal() {
   const pathname = usePathname();
 
   useEffect(() => {
+    // The loader reveals the hero once; coming back from a project mounts a new one.
+    if ((window as unknown as { __hqRevealed?: boolean }).__hqRevealed) {
+      document.querySelector(".hero")?.classList.add("is-in");
+    }
+
     const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
     if (!targets.length) return;
 
